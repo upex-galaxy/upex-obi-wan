@@ -43,3 +43,11 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
   faults without touching production.
 - `acli` can print "unknown error" on a Jira transition that did apply: read the status back.
 - A Backlog story reaches `Ready For Dev` only through `Shift-Left QA`.
+
+## 2026-12-19 · Cloud worker for dependency bumps, a gate that blocks on the base commit, and clone stories
+
+- `cloud-worker.sh --ticket <KEY> --brief-file <f>` also works with a made-up key for chores (it printed a cloud session link within seconds and the PR showed up about three minutes later). It returns at once, so find the PR with `gh pr list`.
+- `bun run git:policy verify --merge staging` can exit 1 on "edd/evidence never ran" for the base commit of staging even when the PR itself is green. A docs-only merge on staging can leave staging without that status. Do not bypass: ask the owner through `bot:Aurora`, who can approve an admin merge (done for PR #22, same as PR #18).
+- After the admin merge, read the merge commit checks and then `vercel ls` for a Ready production deployment. The GitHub deployments API showed nothing for the commit.
+- A story that is a clone or copy of an earlier one (OB-758, register) has no commit with its own key. Search the code on staging for the feature before saying the code gate fails, then judge the QA side on its own.
+- `bun run jira:sync-issues get <KEY>` writes files into the ignored `.context/PBI` folder of the shared checkout. It does not dirty git.
