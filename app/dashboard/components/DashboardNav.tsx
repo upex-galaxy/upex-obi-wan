@@ -95,7 +95,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href="/dashboard/profile" className="cursor-pointer">
+                <Link href="/dashboard/profile" className="cursor-pointer" data-testid="profile-menu-link">
                   <User className="mr-2 h-4 w-4" />
                   Profile
                 </Link>
