@@ -51,3 +51,14 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 - After the admin merge, read the merge commit checks and then `vercel ls` for a Ready production deployment. The GitHub deployments API showed nothing for the commit.
 - A story that is a clone or copy of an earlier one (OB-758, register) has no commit with its own key. Search the code on staging for the feature before saying the code gate fails, then judge the QA side on its own.
 - `bun run jira:sync-issues get <KEY>` writes files into the ignored `.context/PBI` folder of the shared checkout. It does not dirty git.
+
+## 2026-12-25 · Low-memory kills, evidence in cloud PRs, and merge authority
+
+- After the harness killed the watcher and keepalive for low system memory (2026-12-24, early afternoon), `watchdog.log`
+  showed no relaunch for the rest of that day, so a proactive block was lost. Do not rely on the watchdog for this
+  case: check `watchdog.log` at the next start and tell the owners what was missed.
+- A cloud worker's PR that needs `app-screens` evidence stays red on `edd/evidence`: that check has no CI runner and
+  needs a signed evidence commit the cloud worker does not produce.
+- Owner item 617 (read it with `orca bot item show 617`) lets the Jungla merge to `staging` without `--admin` once
+  lint, types, unit and repo-gates are green, even when `git:policy verify --merge` fails on the base commit. It does
+  not cover `main`, database migrations or secrets. This replaces the 2026-12-19 advice to ask before such a merge.
