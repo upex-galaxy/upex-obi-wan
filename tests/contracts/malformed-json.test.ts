@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, mock } from 'bun:test';
+import * as identity from '@features/identity';
+import * as tasks from '@features/tasks';
+import { afterAll, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { NextRequest } from 'next/server';
 import { POST as login } from '@/app/api/auth/login/route';
 import { POST as register } from '@/app/api/auth/register/route';
@@ -9,35 +11,35 @@ import { POST as createTask } from '@/app/api/tasks/route';
 let authenticatedUserId: string | null = 'user-a';
 const serviceCalls: string[] = [];
 
-void mock.module('@features/identity', () => ({
-  getAuthUserId: async () => authenticatedUserId,
-  authenticateForToken: async () => {
+const spies = [
+  spyOn(identity, 'getAuthUserId').mockImplementation(async () => authenticatedUserId),
+  spyOn(identity, 'authenticateForToken').mockImplementation(async () => {
     serviceCalls.push('login');
-    return { ok: false, status: 401, error: 'Invalid credentials' };
-  },
-  registerAccount: async () => {
+    return { ok: false, status: 401, error: 'Invalid credentials' } as never;
+  }),
+  spyOn(identity, 'registerAccount').mockImplementation(async () => {
     serviceCalls.push('register');
-    return { ok: false, status: 400, error: 'Validation failed' };
-  },
-}));
-
-void mock.module('@features/tasks', () => ({
-  createUserTask: async () => {
+    return { ok: false, status: 400, error: 'Validation failed' } as never;
+  }),
+  spyOn(tasks, 'createUserTask').mockImplementation(async () => {
     serviceCalls.push('create');
     return { ok: false, status: 400, payload: { error: 'Validation failed' } };
-  },
-  updateUserTask: async () => {
+  }),
+  spyOn(tasks, 'updateUserTask').mockImplementation(async () => {
     serviceCalls.push('update');
-    return { ok: false, status: 400, payload: { error: 'Validation failed' } };
-  },
-  moveUserTaskStatus: async () => {
+    return { ok: false, status: 400, payload: { error: 'Validation failed' } } as never;
+  }),
+  spyOn(tasks, 'moveUserTaskStatus').mockImplementation(async () => {
     serviceCalls.push('move');
     return { ok: false, status: 400, payload: { error: 'Validation failed' } };
-  },
-  listUserTasks: async () => ({ tasks: [] }),
-  getUserTask: async () => null,
-  deleteUserTask: async () => false,
-}));
+  }),
+];
+
+afterAll(() => {
+  for (const spy of spies) {
+    spy.mockRestore();
+  }
+});
 
 const idParams = { params: Promise.resolve({ id: 'task-1' }) };
 let requestCounter = 0;
