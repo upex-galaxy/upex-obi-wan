@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { getAuthUserId } from '@features/identity';
 import { moveUserTaskStatus } from '@features/tasks';
+import { readJsonBody } from '@platform/json-body';
 import { NextResponse } from 'next/server';
 
 type Params = Promise<{ id: string }>;
@@ -14,7 +15,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Params }
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.body;
     const result = await moveUserTaskStatus({ userId, taskId: id, body });
 
     if (!result.ok) {

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { getAuthUserId } from '@features/identity';
 import { createUserTask, listUserTasks } from '@features/tasks';
+import { readJsonBody } from '@platform/json-body';
 import { NextResponse } from 'next/server';
 
 export async function GET(request: NextRequest) {
@@ -26,7 +27,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.body;
     const result = await createUserTask({ userId, body });
 
     if (!result.ok) {
