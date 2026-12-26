@@ -1,5 +1,5 @@
 import type { TaskDto, TaskPriority, TaskStatus } from '@platform/contracts/tasks';
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { db, tasks } from '@/db';
 
 export interface CreateTaskRecordInput {
@@ -58,20 +58,31 @@ export async function getNextTaskPositionForUser(params: { userId: string, statu
   return maxPosition + 1;
 }
 
-export async function createTaskForUser(input: CreateTaskRecordInput): Promise<TaskDto> {
-  const [created] = await db
+export interface CreateTaskWithinLimitInput extends Omit<CreateTaskRecordInput, 'position'> {
+  maxTasks: number
+}
+
+export async function createTaskForUserWithinLimit(input: CreateTaskWithinLimitInput): Promise<TaskDto | null> {
+  const lock = db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`task-cap:${input.userId}`}, 0))`);
+  const insert = db
     .insert(tasks)
-    .values({
-      userId: input.userId,
-      title: input.title,
-      description: input.description,
-      priority: input.priority,
-      status: input.status,
-      position: input.position,
-    })
+    .select(sql`
+      select
+        gen_random_uuid(),
+        ${input.userId}::uuid,
+        ${input.title},
+        ${input.description ?? null},
+        ${input.status},
+        ${input.priority},
+        (select coalesce(max(${tasks.position}), 0) + 1 from ${tasks} where ${tasks.userId} = ${input.userId}::uuid and ${tasks.status} = ${input.status}),
+        now(),
+        now()
+      where (select count(*) from ${tasks} where ${tasks.userId} = ${input.userId}::uuid) < ${input.maxTasks}
+    `)
     .returning();
 
-  return created;
+  const [, created] = await db.batch([lock, insert]);
+  return created[0] ?? null;
 }
 
 export async function updateTaskForUser(input: UpdateTaskRecordInput): Promise<TaskDto | null> {

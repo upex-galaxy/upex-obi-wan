@@ -1,6 +1,6 @@
 import type { TaskDto } from '@platform/contracts/tasks';
-import { createTaskForUser, getNextTaskPositionForUser } from '@adapters/tasks';
-import { getTaskCount, hasReachedTaskLimit, taskLimitError } from './quota';
+import { createTaskForUserWithinLimit } from '@adapters/tasks';
+import { getTaskCount, hasReachedTaskLimit, MAX_TASKS_PER_USER, taskLimitError } from './quota';
 import { createTaskSchema } from './schemas';
 
 export type CreateTaskResult
@@ -23,15 +23,19 @@ export async function createUserTask(params: { userId: string, body: unknown }):
   }
 
   const { title, description, priority, status } = parsed.data;
-  const position = await getNextTaskPositionForUser({ userId: params.userId, status });
-  const task = await createTaskForUser({
+  const task = await createTaskForUserWithinLimit({
     userId: params.userId,
     title,
     description,
     priority,
     status,
-    position,
+    maxTasks: MAX_TASKS_PER_USER,
   });
+
+  if (!task) {
+    const currentCount = await getTaskCount(params.userId);
+    return { ok: false, status: 429, payload: taskLimitError(currentCount) };
+  }
 
   return { ok: true, status: 201, task };
 }

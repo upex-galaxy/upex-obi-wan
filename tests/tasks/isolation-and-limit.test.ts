@@ -13,9 +13,11 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import * as schema from '@/db/schema';
 
 const dialect = new PgDialect();
+const owner = { userId: 'user-a', taskId: 'task-1' };
 const conditions: SQL[] = [];
 const inserted: Record<string, unknown>[] = [];
 let storedCount = 0;
+let capReachedDuringInsert = false;
 
 function rows(condition: SQL, result: unknown[]) {
   conditions.push(condition);
@@ -41,12 +43,21 @@ void mock.module('@/db', () => ({
         },
       },
     },
+    execute: () => ({ kind: 'lock' }),
     insert: () => ({
-      values: (value: Record<string, unknown>) => {
-        inserted.push(value);
-        return { returning: async () => [value] };
-      },
+      select: (query: SQL) => ({ returning: () => ({ kind: 'insert', query }) }),
     }),
+    batch: async (items: { kind: string, query?: SQL }[]) => {
+      const insert = items.find(item => item.kind === 'insert');
+      if (!insert?.query || capReachedDuringInsert) {
+        return [[], []];
+      }
+      conditions.push(insert.query);
+      const { params } = dialect.sqlToQuery(insert.query);
+      const row = { userId: params.find(param => param === owner.userId) };
+      inserted.push(row);
+      return [[], [row]];
+    },
     update: () => ({
       set: () => ({ where: (condition: SQL) => rows(condition, [{ id: 'task-1' }]) }),
     }),
@@ -54,12 +65,11 @@ void mock.module('@/db', () => ({
   },
 }));
 
-const owner = { userId: 'user-a', taskId: 'task-1' };
-
 beforeEach(() => {
   conditions.length = 0;
   inserted.length = 0;
   storedCount = 0;
+  capReachedDuringInsert = false;
 });
 
 describe('task queries are scoped to the signed-in user', () => {
@@ -109,6 +119,16 @@ describe('task limit per user', () => {
       status: 429,
       payload: { currentCount: MAX_TASKS_PER_USER, maxAllowed: MAX_TASKS_PER_USER },
     });
+    expect(inserted).toHaveLength(0);
+  });
+
+  it('rejects with 429 when the cap is reached between the check and the insert', async () => {
+    storedCount = MAX_TASKS_PER_USER - 1;
+    capReachedDuringInsert = true;
+
+    const result = await createUserTask({ userId: owner.userId, body: { title: 'Lost the race' } });
+
+    expect(result).toMatchObject({ ok: false, status: 429, payload: { maxAllowed: MAX_TASKS_PER_USER } });
     expect(inserted).toHaveLength(0);
   });
 });

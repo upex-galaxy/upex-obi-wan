@@ -1,4 +1,5 @@
 import { authenticateForToken } from '@features/identity';
+import { readJsonBody } from '@platform/json-body';
 import { checkAuthRateLimit, getClientRateKey } from '@platform/rate-limit';
 import { NextResponse } from 'next/server';
 
@@ -16,7 +17,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.body;
     const result = await authenticateForToken(body);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });
