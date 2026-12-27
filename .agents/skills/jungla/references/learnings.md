@@ -62,3 +62,16 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 - Owner item 617 (read it with `orca bot item show 617`) lets the Jungla merge to `staging` without `--admin` once
   lint, types, unit and repo-gates are green, even when `git:policy verify --merge` fails on the base commit. It does
   not cover `main`, database migrations or secrets. This replaces the 2026-12-19 advice to ask before such a merge.
+
+## 2026-12-26 · One-process changed tests, neon-http atomicity, and cloud sign-in expiry
+
+- The `changed-tests` evidence check runs `bun test <changed files>` in one process, unlike `bun run test` (`--parallel`).
+  A `mock.module` in one new test file leaked into another and turned the PR red while `unit` was green. Ask workers to
+  run the changed files together before pushing.
+- neon-http has no interactive `db.transaction`. An atomic check-and-insert uses `db.batch` with an advisory lock;
+  `EXPLAIN` of the insert inside a `sql.transaction` checks it against the real database without writing.
+- Follow-ups go to a running cloud session with `claude -p "<message>" --cloud <session_id>` under `script`.
+- That command also warned that the cloud sign-in may end within two days. Read the warnings it prints, and ask for
+  `claude auth login` through `bot:Aurora`.
+- Aurora can end its turn with no mail answer and still open the Needs you item. Check `orca bot item list --bot Aurora`
+  before telling the owners it was not taken (seen 2026-12-25 and 2026-12-26).
