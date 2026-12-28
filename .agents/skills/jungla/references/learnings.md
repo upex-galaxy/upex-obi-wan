@@ -75,3 +75,8 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
   `claude auth login` through `bot:Aurora`.
 - Aurora can end its turn with no mail answer and still open the Needs you item. Check `orca bot item list --bot Aurora`
   before telling the owners it was not taken (seen 2026-12-25 and 2026-12-26).
+
+## 2026-12-27 · The cloud sign-in expiry is readable
+
+- `claude auth status` prints `loginExpiresAt`. Read it in Phase 0 when cloud workers may be needed, and give the owner
+  that date and time in the request instead of the warning's two-day window.
